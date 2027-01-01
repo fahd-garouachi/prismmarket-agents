@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0">
+  <channel>
+    <title>PrismMarket Demo</title>
+    <description>Fictional store listings for offline testing</description>
+    <link>https://store.example/</link>
+    <item>
+      <g:id>store-300</g:id>
+      <g:title>Prism P300 noir 128 Go neuf</g:title>
+      <g:brand>Prism</g:brand>
+      <g:mpn>P300-BK</g:mpn>
+      <g:condition>new</g:condition>
+      <g:price>299.00 EUR</g:price>
+    </item>
+    <item>
+      <g:id>store-301</g:id>
+      <g:title>Prism P301 noir 128 Go neuf</g:title>
+      <g:brand>Prism</g:brand>
+      <g:mpn>P301-BK</g:mpn>
+      <g:condition>new</g:condition>
+      <g:price>316.00 EUR</g:price>
+    </item>
+    <item>
+      <g:id>store-302</g:id>
+      <g:title>Prism P302 noir 128 Go neuf</g:title>
+      <g:brand>Prism</g:brand>
+      <g:mpn>P302-BK</g:mpn>
+      <g:condition>new</g:condition>
+      <g:price>333.00 EUR</g:price>
+    </item>
+    <item>
+      <g:id>store-303</g:id>
+      <g:title>Prism P303 noir 128 Go neuf</g:title>
+      <g:brand>Prism</g:brand>
+      <g:mpn>P303-BK</g:mpn>
+      <g:condition>new</g:condition>
+      <g:price>350.00 EUR</g:price>
+    </item>
+    <item>
+      <g:id>store-304</g:id>
+      <g:title>Prism P304 noir 128 Go neuf</g:title>
+      <g:brand>Prism</g:brand>
+      <g:mpn>P304-BK</g:mpn>
+      <g:condition>new</g:condition>
+      <g:price>367.00 EUR</g:price>
+    </item>
+  </channel>
+</rss>
