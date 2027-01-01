@@ -1,0 +1,40 @@
+{
+  "actor": "cozy_upgrade/prismmarket-productmatch",
+  "batches": [
+    {
+      "items": [
+        {
+          "a": {
+            "title": "Prism F4 filtres à eau, lot de 4",
+            "gtin": "9520000000011",
+            "mpn": "F4-W-04"
+          },
+          "b": {
+            "title": "Prism F4 water filters, pack of 4",
+            "gtin": "9520000000011",
+            "mpn": "F4-W-04"
+          }
+        },
+        {
+          "a": {
+            "title": "Prism P8 128 Go neuf"
+          },
+          "b": {
+            "title": "Prism P8 256 GB brand new"
+          }
+        },
+        {
+          "a": {
+            "title": "Prism D7 desk lamp black",
+            "mpn": "D7-BK"
+          },
+          "b": {
+            "title": "Prism D7 desk lamp white",
+            "mpn": "D7-BK"
+          }
+        }
+      ]
+    }
+  ],
+  "count": 3
+}

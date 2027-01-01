@@ -1,0 +1,43 @@
+{
+  "actor": "cozy_upgrade/prismmarket-dealtruth",
+  "batches": [
+    {
+      "items": [
+        {
+          "offer": {
+            "title": "Prism Brew B5",
+            "price": 79,
+            "currency": "USD",
+            "terms": "Members-only price with coupon BREW21.",
+            "shipping": 0,
+            "condition": "new",
+            "regularPrice": 100
+          }
+        },
+        {
+          "offer": {
+            "title": "Prism Brew B5",
+            "price": 85,
+            "currency": "USD",
+            "terms": "Sale price available to everyone.",
+            "shipping": 5,
+            "condition": "new",
+            "regularPrice": 100
+          }
+        },
+        {
+          "offer": {
+            "title": "Prism Book L8 512 Go",
+            "price": 639.5,
+            "currency": "EUR",
+            "terms": "Unité reconditionnée, batterie remplacée.",
+            "shipping": 12,
+            "condition": "refurbished",
+            "regularPrice": 750
+          }
+        }
+      ]
+    }
+  ],
+  "count": 3
+}

@@ -1,0 +1,47 @@
+{
+  "actor": "cozy_upgrade/prismmarket-pricewatch",
+  "batches": [
+    {
+      "items": [
+        {
+          "offer": {
+            "title": "Prism H2 headphones",
+            "price": 96,
+            "currency": "EUR",
+            "availability": "In stock"
+          },
+          "previousPrice": 120,
+          "previousCurrency": "EUR",
+          "targetPrice": 100,
+          "targetCurrency": "EUR"
+        },
+        {
+          "offer": {
+            "title": "Prism View M24 monitor",
+            "price": 99,
+            "currency": "GBP",
+            "availability": "In stock"
+          },
+          "previousPrice": 120,
+          "previousCurrency": "EUR",
+          "targetPrice": 95,
+          "targetCurrency": "GBP"
+        },
+        {
+          "offer": {
+            "title": "Prism T6 shipping labels, 6 rolls",
+            "price": 36,
+            "currency": "USD",
+            "availability": "Out of stock"
+          },
+          "previousPrice": 40,
+          "previousCurrency": "USD",
+          "targetPrice": 38,
+          "targetCurrency": "USD"
+        }
+      ],
+      "saveHistory": false
+    }
+  ],
+  "count": 3
+}
