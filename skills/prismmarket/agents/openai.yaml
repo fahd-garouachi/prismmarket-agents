@@ -1,0 +1,4 @@
+interface:
+  display_name: "PrismMarket"
+  short_description: "Compare product variants, deal conditions and price drops"
+  default_prompt: "Use $prismmarket to compare these product pairs and estimate the cost before any paid analysis."
