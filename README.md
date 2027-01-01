@@ -1,6 +1,6 @@
 # PrismMarket · shopping checks for agents
 
-Compare two supplier listings, spot a trade-in requirement behind a discount, or find a price drop. Works on structured French and English product data. Use one tool per job.
+Use PrismMarket for product matching across store and supplier CSV files, Shopify variant checks and price comparison from Google Shopping exports. Spot trade-in requirements before comparing offers. For price monitoring, supply a target price. For price tracking, compare a new observation with a previous one. The tools work with structured French and English data.
 
 [Website](https://prismmarket.f-rbond.chatgpt.site/) · [CSV converter](https://prismmarket.f-rbond.chatgpt.site/csv/) · [Français](https://prismmarket.f-rbond.chatgpt.site/fr/integrations/) · [MCP configuration](./mcp.json)
 
@@ -9,6 +9,20 @@ Compare two supplier listings, spot a trade-in requirement behind a discount, or
 | Compare model numbers, capacity, color and packs | [ProductMatch](https://apify.com/cozy_upgrade/prismmarket-productmatch) | [Product pairs](examples/productmatch.json) | [JSON](n8n/productmatch.json) |
 | Check the conditions behind an advertised price | [DealTruth](https://apify.com/cozy_upgrade/prismmarket-dealtruth) | [Offer terms](examples/dealtruth.json) | [JSON](n8n/dealtruth.json) |
 | Check price changes, stock and target prices | [PriceWatch](https://apify.com/cozy_upgrade/prismmarket-pricewatch) | [Price observations](examples/pricewatch.json) | [JSON](n8n/pricewatch.json) |
+
+## Catalog Autopilot for CSV and Shopify
+
+[Try the free demo](https://prismmarket.f-rbond.chatgpt.site/catalog/) · [Catalog guide](CATALOG.md) · [Install in VS Code or Cursor](https://prismmarket.f-rbond.chatgpt.site/catalog/#connect)
+
+From the [extracted kit](https://prismmarket.f-rbond.chatgpt.site/downloads/prismmarket-agents.zip), use Node.js 22.12+ to pair two catalogs offline. No token is required.
+
+```sh
+node skills/prismmarket/scripts/catalog.mjs examples/store.csv examples/supplier.csv --out private-preview-01
+```
+
+The examples produce 150 candidates. Review `pairs.csv` and `unmatched.csv` in the new folder before paying for any checks. The browser demo shows saved results for these fictional products. For your own files, include `title` and either `gtin` or both `brand` and `mpn`. Use `--same-sku` only if both catalogs share SKU codes.
+
+For Shopify, follow the [setup guide](SHOPIFY.md) and import the [n8n workflow](n8n/shopify.json). Keep both HTTP nodes disabled for the free demo.
 
 ## Shopping Autopilot for Google Shopping
 
@@ -51,5 +65,21 @@ For a real analysis, obtain consent for the exact data and total first. Use the 
 
 ## En français
 
-[Préparez vos lots](https://prismmarket.f-rbond.chatgpt.site/fr/csv/) gratuitement et vérifiez le tarif. L’acheteur choisit un seul outil, fournit ses propres accès et autorise le montant avant l’analyse. Les trois [modèles n8n](n8n/README.md) sont en mode démonstration par défaut. Les [instructions de paiement](payments/AGENTS.md) expliquent les conditions du prépaiement. Ne partagez jamais votre clé avec le vendeur.
+### Catalog Autopilot pour CSV et Shopify
+
+[Essayer la démo gratuite](https://prismmarket.f-rbond.chatgpt.site/fr/catalog/) · [Guide du catalogue](CATALOG.md) · [Installer dans VS Code ou Cursor](https://prismmarket.f-rbond.chatgpt.site/catalog/#connect)
+
+Depuis le [kit décompressé](https://prismmarket.f-rbond.chatgpt.site/downloads/prismmarket-agents.zip), utilisez Node.js 22.12 ou supérieur pour rapprocher les deux catalogues hors ligne, sans jeton.
+
+```sh
+node skills/prismmarket/scripts/catalog.mjs examples/store.csv examples/supplier.csv --out apercu-prive-01
+```
+
+Les exemples donnent 150 paires candidates. Examinez `pairs.csv` et `unmatched.csv` dans le nouveau dossier avant toute analyse payante. La démo en ligne affiche les résultats enregistrés pour ces produits fictifs. Dans vos CSV, renseignez `title` avec `gtin` ou avec `brand` et `mpn`. Ajoutez `--same-sku` seulement si les catalogues partagent les mêmes codes SKU.
+
+Pour Shopify, suivez le [guide de configuration](SHOPIFY.md) et importez le [modèle n8n](n8n/shopify.json). Laissez les deux nœuds HTTP désactivés pour la démo gratuite.
+
+### Autres analyses
+
+[Préparez vos lots](https://prismmarket.f-rbond.chatgpt.site/fr/csv/) gratuitement et vérifiez le tarif. L’acheteur choisit un seul outil, fournit ses propres accès et autorise le montant avant l’analyse. Les [modèles n8n](n8n/README.md) sont en mode démonstration par défaut. Les [instructions de paiement](payments/AGENTS.md) expliquent les conditions du prépaiement. Ne partagez jamais votre clé avec le vendeur.
 
