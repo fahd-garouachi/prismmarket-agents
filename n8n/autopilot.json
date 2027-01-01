@@ -1,0 +1,965 @@
+{
+  "name": "PrismMarket Autopilot | Match products, check deal terms and compare prices",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2401",
+      "name": "Try offline",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        50
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2402",
+      "name": "Demo or preview",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        50
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"mode\": \"demo\",\n  \"job\": {\n    \"format\": \"prismmarket-shopping-v1\",\n    \"currency\": \"EUR\",\n    \"targetTitle\": \"Prism P8 noir 128 Go neuf\",\n    \"limit\": 450,\n    \"offers\": [\n      {\n        \"title\": \"Prism P8 noir 256 Go neuf\",\n        \"price\": 369,\n        \"shipping\": 0,\n        \"availability\": \"In stock\",\n        \"source\": \"Atlas\"\n      },\n      {\n        \"title\": \"Prism P8 noir 128 Go neuf\",\n        \"price\": 399,\n        \"shipping\": 0,\n        \"terms\": \"Prix après reprise de votre ancien téléphone et souscription à un forfait mobile.\",\n        \"availability\": \"In stock\",\n        \"source\": \"Nova\"\n      },\n      {\n        \"title\": \"Prism P8 noir 128 Go neuf\",\n        \"price\": 419,\n        \"shipping\": 0,\n        \"terms\": \"Achat comptant.\",\n        \"availability\": \"Out of stock\",\n        \"source\": \"Orion\"\n      },\n      {\n        \"title\": \"Prism P8 noir 128 Go neuf\",\n        \"price\": 429,\n        \"shipping\": 4,\n        \"terms\": \"Achat comptant.\",\n        \"availability\": \"In stock\",\n        \"previousPrice\": 469,\n        \"source\": \"Mira\"\n      }\n    ]\n  }\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2403",
+      "name": "Receive one export",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        275
+      ],
+      "parameters": {
+        "inputSource": "passthrough"
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2404",
+      "name": "Validate request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "  const all=$input.all(), c=all[0]?.json;\n  if(all.length!==1||!c||Object.keys(c).length!==2)throw Error('Provide exactly one request with two fields.');\n  if(c.mode==='live'){\n    if(!Number.isSafeInteger(c.approvalId)||c.approvalId<1||!$execution.id||$execution.mode==='test')\n      throw Error('A production caller must supply a positive, approved row ID only.');\n    return [{json:{claim:true,approvalId:c.approvalId,claimedBy:String($execution.id)}}];\n  }\n  if(!['demo','preview'].includes(c.mode)||!c.job)throw Error('Expected demo or preview with job.');\n  return [{json:{claim:false,mode:c.mode,job:c.job}}];"
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2405",
+      "name": "Claim required?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        680,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c37f1b3d-de29-4505-b87e-d080252f3605",
+              "leftValue": "={{ $json.claim === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2406",
+      "name": "Claim one approval",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        -35
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "PrismApprovals"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.approvalId }}"
+            },
+            {
+              "keyName": "state",
+              "condition": "eq",
+              "keyValue": "approved"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "state": "claimed",
+            "claimedBy": "={{ $json.claimedBy }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "state",
+              "displayName": "state",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "claimedBy",
+              "displayName": "claimedBy",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "capUsd",
+              "displayName": "capUsd",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "expiresUtc",
+              "displayName": "expiresUtc",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "removed": true
+            },
+            {
+              "id": "jobJson",
+              "displayName": "jobJson",
+              "type": "string",
+              "required": false,
+              "display": true,
+              "defaultMatch": false,
+              "canBeUsedToMatch": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "dryRun": false
+        }
+      },
+      "disabled": true,
+      "executeOnce": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow",
+      "alwaysOutputData": true
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2407",
+      "name": "Prepare ProductMatch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "function dispatch(s,stage){\n  const indices=s.indices;\n  const send=s.mode==='live'&&indices.length>0;\n  if(send&&(s.until<=Date.now()||s.executionId!==String($execution.id)||s.sent+indices.length>s.rows.length*3))\n    throw Error('Stop. Authorization has expired or the scope changed.');\n  const {offers,currency,limit,targetTitle}=s.job;\n  const payload={items:indices.map(i=>{\n    const {title,price,availability,terms,shipping,previousPrice}=offers[i];\n    if(stage===0)return {a:{title:targetTitle},b:{title}};\n    const offer={title,price,currency};\n    if(availability)offer.availability=availability;\n    if(shipping!=null)offer.shipping=shipping;\n    if(stage===1){\n      if(terms)offer.terms=terms;\n      return {offer};\n    }\n    const item={offer,targetPrice:limit,targetCurrency:currency};\n    if(previousPrice!=null)Object.assign(item,{previousPrice,previousCurrency:currency});\n    return item;\n  })};\n  if(stage===2)payload.saveHistory=false;\n  return [{json:{send,stage,cap:(indices.length/100).toFixed(2),payload,state:s}}];\n}\n  const req=$('Validate request').first().json;\n  const packets=$input.all();\n  if(packets.length!==1)throw Error('Expected one ticket or preview.');\n  const row=packets[0].json;\n  let job=req.job,until=null,mode=req.mode;\n  if(req.claim){\n    if(row.id!==req.approvalId||row.state!=='claimed'||row.claimedBy!==req.claimedBy||\n      row.claimedBy!==String($execution.id)||typeof row.jobJson!=='string'||row.jobJson.length>1000000||\n      typeof row.expiresUtc!=='string'||!/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$/.test(row.expiresUtc))\n      throw Error('Invalid, disabled, missing or already used approval. Stop.');\n    until=Date.parse(row.expiresUtc);\n    if(!(until>Date.now())||new Date(until).toISOString().replace('.000Z','Z')!==row.expiresUtc)\n      throw Error('Expired or malformed approval.');\n    try{job=JSON.parse(row.jobJson);}catch{throw Error('Invalid approval job.');}\n    mode='live';\n  }\n  const exact=(obj,keys)=>obj&&typeof obj==='object'&&!Array.isArray(obj)&&Object.keys(obj).every(k=>keys.includes(k));\n  const amount=x=>Number.isFinite(x)&&x>=0&&x<=1e10&&Number(x.toFixed(2))===x;\n  const clean=(s,n)=>typeof s==='string'&&s.trim()===s&&s.length>0&&s.length<=n&&\n    !/[\\u0000-\\u001f\\u007f\\u202a-\\u202e\\u2066-\\u2069]|(?:[a-z][a-z0-9+.-]*:)?\\/\\/|www\\.|[\\w.-]+@[\\w.-]+\\.[a-z]{2,}|apify_api_|ghp_|shpat_|bearer\\s|<[^>]+>|\\{\\{/i.test(s);\n  const title=s=>clean(s,1500)&&(s.match(/[\\p{L}\\d]/gu)||[]).length>=3;\n  if(!exact(job,['format','currency','targetTitle','limit','offers'])||job.format!=='prismmarket-shopping-v1'||\n    !['EUR','GBP','USD','CAD'].includes(job.currency)||!amount(job.limit)||!title(job.targetTitle)||\n    !Array.isArray(job.offers)||job.offers.length<1||job.offers.length>50)throw Error('Use a Shopping Autopilot job with 1–50 offers.');\n  const count=job.offers.length,maxUsd=(count*3/100).toFixed(2);\n  if(mode==='live'&&row.capUsd!==maxUsd)throw Error('Approval must match the exact quote.');\n  const seen=new Set();\n  const rows=job.offers.map((o,i)=>{\n    if(!exact(o,['title','price','source','productId','shipping','availability','terms','previousPrice'])||\n      !title(o.title)||!amount(o.price)||('source' in o&&!clean(o.source,512))||\n      ('productId' in o&&(typeof o.productId!=='string'||!/^\\d{1,40}$/.test(o.productId)))||\n      ('terms' in o&&!clean(o.terms,12000))||('availability' in o&&!clean(o.availability,512))||\n      ('shipping' in o&&!amount(o.shipping))||('previousPrice' in o&&!amount(o.previousPrice)))\n      throw Error('Invalid or unexpected product field on row '+(i+1));\n    const key=JSON.stringify([o.source,o.productId,o.title,o.price,o.shipping,o.availability,o.terms,o.previousPrice]);\n    if(seen.has(key))throw Error('Duplicate offer. Remove before approval.');\n    seen.add(key);\n    return {row:i+1,title:o.title,source:o.source||'',price:o.price,decision:'pending',reasons:[],checks:[]};\n  });\n  const state={mode,until,executionId:String($execution.id),job,rows,maxUsd,stages:[],indices:rows.map((_,i)=>i),sent:0,valid:0};\n  return dispatch(state,0);"
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2408",
+      "name": "Send ProductMatch?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1350,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c37f1b3d-de29-4505-b87e-d080252f3608",
+              "leftValue": "={{ $json.send === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2409",
+      "name": "Paid ProductMatch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1570,
+        -35
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.send === true && $json.stage === 0 && $json.state.executionId === String($execution.id) && $json.state.until > Date.now() ? \"https://api.apify.com/v2/actors/cozy_upgrade~prismmarket-productmatch/run-sync-get-dataset-items\" : \"\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.send === true && $json.stage === 0 && $json.state.executionId === String($execution.id) && $json.state.until > Date.now() ? JSON.stringify($json.payload) : \"\" }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "={{ $json.cap }}"
+            },
+            {
+              "name": "restartOnError",
+              "value": "false"
+            },
+            {
+              "name": "forcePermissionLevel",
+              "value": "LIMITED_PERMISSIONS"
+            },
+            {
+              "name": "timeout",
+              "value": "150"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 180000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true,
+              "neverError": false
+            }
+          }
+        }
+      },
+      "disabled": true,
+      "executeOnce": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2410",
+      "name": "Check ProductMatch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1790,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "function dispatch(s,stage){\n  const indices=s.indices;\n  const send=s.mode==='live'&&indices.length>0;\n  if(send&&(s.until<=Date.now()||s.executionId!==String($execution.id)||s.sent+indices.length>s.rows.length*3))\n    throw Error('Stop. Authorization has expired or the scope changed.');\n  const {offers,currency,limit,targetTitle}=s.job;\n  const payload={items:indices.map(i=>{\n    const {title,price,availability,terms,shipping,previousPrice}=offers[i];\n    if(stage===0)return {a:{title:targetTitle},b:{title}};\n    const offer={title,price,currency};\n    if(availability)offer.availability=availability;\n    if(shipping!=null)offer.shipping=shipping;\n    if(stage===1){\n      if(terms)offer.terms=terms;\n      return {offer};\n    }\n    const item={offer,targetPrice:limit,targetCurrency:currency};\n    if(previousPrice!=null)Object.assign(item,{previousPrice,previousCurrency:currency});\n    return item;\n  })};\n  if(stage===2)payload.saveHistory=false;\n  return [{json:{send,stage,cap:(indices.length/100).toFixed(2),payload,state:s}}];\n}\nconst origin=\"Prepare ProductMatch\",stage=0,saved={\"payload\":{\"items\":[{\"a\":{\"title\":\"Prism P8 noir 128 Go neuf\"},\"b\":{\"title\":\"Prism P8 noir 256 Go neuf\"}},{\"a\":{\"title\":\"Prism P8 noir 128 Go neuf\"},\"b\":{\"title\":\"Prism P8 noir 128 Go neuf\"}},{\"a\":{\"title\":\"Prism P8 noir 128 Go neuf\"},\"b\":{\"title\":\"Prism P8 noir 128 Go neuf\"}},{\"a\":{\"title\":\"Prism P8 noir 128 Go neuf\"},\"b\":{\"title\":\"Prism P8 noir 128 Go neuf\"}}]},\"rows\":[{\"index\":0,\"ok\":true,\"titleA\":\"Prism P8 noir 128 Go neuf\",\"titleB\":\"Prism P8 noir 256 Go neuf\",\"status\":\"different\",\"score\":20,\"reasons\":[\"Capacité différente (128 Go ≠ 256 Go)\",\"Couleur identique (noir)\",\"Référence commune dans les titres\"]},{\"index\":1,\"ok\":true,\"titleA\":\"Prism P8 noir 128 Go neuf\",\"titleB\":\"Prism P8 noir 128 Go neuf\",\"status\":\"match\",\"score\":94,\"reasons\":[\"Capacité identique (128 Go)\",\"Couleur identique (noir)\",\"Référence commune dans les titres\",\"Titres concordants après normalisation\"]},{\"index\":2,\"ok\":true,\"titleA\":\"Prism P8 noir 128 Go neuf\",\"titleB\":\"Prism P8 noir 128 Go neuf\",\"status\":\"match\",\"score\":94,\"reasons\":[\"Capacité identique (128 Go)\",\"Couleur identique (noir)\",\"Référence commune dans les titres\",\"Titres concordants après normalisation\"]},{\"index\":3,\"ok\":true,\"titleA\":\"Prism P8 noir 128 Go neuf\",\"titleB\":\"Prism P8 noir 128 Go neuf\",\"status\":\"match\",\"score\":94,\"reasons\":[\"Capacité identique (128 Go)\",\"Couleur identique (noir)\",\"Référence commune dans les titres\",\"Titres concordants après normalisation\"]}]};\n  const plan=$(origin).first().json;\n  const all=$input.all(),packet=all[0]?.json;\n  if(all.length!==1||plan.stage!==stage||!packet)throw Error('Unexpected stage response.');\n  const s=JSON.parse(JSON.stringify(plan.state));\n  const ids=s.indices;\n  const stageName=['ProductMatch','DealTruth','PriceWatch'][stage];\n  const active=s.mode==='live';\n  let results=[];\n  if(active&&ids.length){\n    if(!plan.send||s.executionId!==String($execution.id)||!Number.isInteger(packet.statusCode)||\n      packet.statusCode<200||packet.statusCode>=300||!Array.isArray(packet.body))\n      throw Error('Missing paid response. Inspect Apify Runs before continuing.');\n    results=packet.body;\n    s.sent+=ids.length;\n  }else{\n    if(packet.send!==false||packet.stage!==stage)throw Error('Invalid offline routing.');\n    if(s.mode==='demo'&&ids.length){\n      if(JSON.stringify(plan.payload)!==JSON.stringify(saved.payload))\n        throw Error('Use preview mode for modified demo data.');\n      results=saved.rows;\n    }\n  }\n  if(s.mode==='preview'){\n    return [{json:{mode:'preview',offers:s.rows.length,maxUsd:s.maxUsd,checksSubmitted:0,estimatedEventChargesUsd:'0.00',\n      jobJson:JSON.stringify(s.job),message:'Local estimate only. A live job requires a separate approved ticket.'}}];\n  }\n  if(results.length!==ids.length||results.some((r,i)=>r?.index!==i||typeof r.ok!=='boolean'))\n    throw Error('Incomplete or unordered response. Inspect Apify Runs and do not replay.');\n  const valid=results.filter(r=>r.ok).length;\n  if(active)s.valid+=valid;\n  if(ids.length)s.stages.push({stage:stageName,input:ids.length,valid,maxUsd:plan.cap});\n  const next=[];\n  const cents=n=>Math.round(n*100);\n  results.forEach((r,j)=>{\n    const i=ids[j],o=s.job.offers[i],row=s.rows[i];\n    row.checks.push(stageName);\n    const stop=(decision,...reasons)=>Object.assign(row,{decision,reasons});\n    if(!r.ok)return stop('review',stageName+'_error');\n    if(stage===0){\n      if(r.titleA!==s.job.targetTitle||r.titleB!==o.title||!['match','review','different'].includes(r.status))throw Error('Invalid variant response.');\n      row.match=r.status;\n      if(r.status!=='match')return stop(r.status==='different'?'excluded':'review',...(r.reasons?.length&&Array.isArray(r.reasons)?r.reasons:[r.status]));\n    }else{\n      if(r.title!==o.title||r.price!==o.price||r.currency!==s.job.currency)throw Error('Unexpected offer, price or currency.');\n      if(stage===1){\n        const flags=Array.isArray(r.flags)?r.flags.map(f=>f.code):['missing_flags'];\n        if(r.conditional===true||flags.includes('unavailable'))return stop('excluded',...(flags.length?flags:['conditional']));\n        if(r.status!=='ok'||r.conditional!==false||flags.length)return stop('review',...(flags.length?flags:['uncertain_terms']));\n        if(o.shipping==null||!Number.isFinite(r.total)||cents(r.total)!==cents(r.price)+cents(o.shipping))\n          return stop('review','unconfirmed_delivery');\n        row.delivered=r.total;\n        if(r.total>s.job.limit)return stop('excluded','over_limit');\n        if(!/^(?:in[ -]?stock|available|en stock|disponible)$/i.test(o.availability||''))return stop('review','unconfirmed_stock');\n        if(!o.terms)return stop('review','unconfirmed_terms');\n      }else{\n        if(!['first','up','down','stable'].includes(r.status)||r.conditional!==false||!Array.isArray(r.dealFlags)||r.dealFlags.length||\n          r.previousPrice!==(o.previousPrice??null)||r.targetPrice!==s.job.limit||typeof r.alert!=='boolean')\n          return stop('review','unconfirmed_price');\n        row.decision='candidate';\n        row.priceWatch={status:r.status,change:r.change,percent:r.changePercent,alert:r.alert};\n        return;\n      }\n    }\n    next.push(i);\n  });\n  s.indices=next;\n  if(stage<2&&next.length)return dispatch(s,stage+1);\n  const candidates=s.rows.filter(x=>x.decision==='candidate').sort((a,b)=>a.delivered-b.delivered).map(x=>x.row);\n  return [{json:{mode:s.mode,currency:s.job.currency,limit:s.job.limit,offers:s.rows.length,maxUsd:s.maxUsd,\n    checksSubmitted:s.sent,validResults:s.valid,estimatedEventChargesUsd:(s.valid/100).toFixed(2),confirmedChargesUsd:null,\n    stages:s.stages,candidates,rows:s.rows,finished:true}}];"
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2411",
+      "name": "Continue ProductMatch?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2010,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c37f1b3d-de29-4505-b87e-d080252f3611",
+              "leftValue": "={{ $json.state !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2412",
+      "name": "Send DealTruth?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c37f1b3d-de29-4505-b87e-d080252f3612",
+              "leftValue": "={{ $json.send === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2413",
+      "name": "Paid DealTruth",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2460,
+        -35
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.send === true && $json.stage === 1 && $json.state.executionId === String($execution.id) && $json.state.until > Date.now() ? \"https://api.apify.com/v2/actors/cozy_upgrade~prismmarket-dealtruth/run-sync-get-dataset-items\" : \"\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.send === true && $json.stage === 1 && $json.state.executionId === String($execution.id) && $json.state.until > Date.now() ? JSON.stringify($json.payload) : \"\" }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "={{ $json.cap }}"
+            },
+            {
+              "name": "restartOnError",
+              "value": "false"
+            },
+            {
+              "name": "forcePermissionLevel",
+              "value": "LIMITED_PERMISSIONS"
+            },
+            {
+              "name": "timeout",
+              "value": "150"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 180000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true,
+              "neverError": false
+            }
+          }
+        }
+      },
+      "disabled": true,
+      "executeOnce": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2414",
+      "name": "Check DealTruth",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2680,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "function dispatch(s,stage){\n  const indices=s.indices;\n  const send=s.mode==='live'&&indices.length>0;\n  if(send&&(s.until<=Date.now()||s.executionId!==String($execution.id)||s.sent+indices.length>s.rows.length*3))\n    throw Error('Stop. Authorization has expired or the scope changed.');\n  const {offers,currency,limit,targetTitle}=s.job;\n  const payload={items:indices.map(i=>{\n    const {title,price,availability,terms,shipping,previousPrice}=offers[i];\n    if(stage===0)return {a:{title:targetTitle},b:{title}};\n    const offer={title,price,currency};\n    if(availability)offer.availability=availability;\n    if(shipping!=null)offer.shipping=shipping;\n    if(stage===1){\n      if(terms)offer.terms=terms;\n      return {offer};\n    }\n    const item={offer,targetPrice:limit,targetCurrency:currency};\n    if(previousPrice!=null)Object.assign(item,{previousPrice,previousCurrency:currency});\n    return item;\n  })};\n  if(stage===2)payload.saveHistory=false;\n  return [{json:{send,stage,cap:(indices.length/100).toFixed(2),payload,state:s}}];\n}\nconst origin=\"Check ProductMatch\",stage=1,saved={\"payload\":{\"items\":[{\"offer\":{\"title\":\"Prism P8 noir 128 Go neuf\",\"price\":399,\"currency\":\"EUR\",\"availability\":\"In stock\",\"shipping\":0,\"terms\":\"Prix après reprise de votre ancien téléphone et souscription à un forfait mobile.\"}},{\"offer\":{\"title\":\"Prism P8 noir 128 Go neuf\",\"price\":419,\"currency\":\"EUR\",\"availability\":\"Out of stock\",\"shipping\":0,\"terms\":\"Achat comptant.\"}},{\"offer\":{\"title\":\"Prism P8 noir 128 Go neuf\",\"price\":429,\"currency\":\"EUR\",\"availability\":\"In stock\",\"shipping\":4,\"terms\":\"Achat comptant.\"}}]},\"rows\":[{\"index\":0,\"ok\":true,\"title\":\"Prism P8 noir 128 Go neuf\",\"status\":\"warning\",\"price\":399,\"shipping\":0,\"currency\":\"EUR\",\"listedTotal\":399,\"total\":null,\"conditional\":true,\"condition\":\"new\",\"capacity\":\"128 Go\",\"flags\":[{\"code\":\"trade_in\",\"label\":\"Reprise à vérifier\",\"evidence\":\"Prix après reprise de votre ancien téléphone et souscription à un forf…\",\"severity\":\"warning\"},{\"code\":\"subscription\",\"label\":\"Abonnement ou engagement à vérifier\",\"evidence\":\"…près reprise de votre ancien téléphone et souscription à un forfait mobile.\",\"severity\":\"warning\"}],\"discountPercent\":null},{\"index\":1,\"ok\":true,\"title\":\"Prism P8 noir 128 Go neuf\",\"status\":\"warning\",\"price\":419,\"shipping\":0,\"currency\":\"EUR\",\"listedTotal\":419,\"total\":419,\"conditional\":false,\"condition\":\"new\",\"capacity\":\"128 Go\",\"flags\":[{\"code\":\"unavailable\",\"label\":\"Disponibilité à vérifier\",\"evidence\":\"Out of stock\",\"severity\":\"warning\"}],\"discountPercent\":null},{\"index\":2,\"ok\":true,\"title\":\"Prism P8 noir 128 Go neuf\",\"status\":\"ok\",\"price\":429,\"shipping\":4,\"currency\":\"EUR\",\"listedTotal\":433,\"total\":433,\"conditional\":false,\"condition\":\"new\",\"capacity\":\"128 Go\",\"flags\":[],\"discountPercent\":null}]};\n  const plan=$(origin).first().json;\n  const all=$input.all(),packet=all[0]?.json;\n  if(all.length!==1||plan.stage!==stage||!packet)throw Error('Unexpected stage response.');\n  const s=JSON.parse(JSON.stringify(plan.state));\n  const ids=s.indices;\n  const stageName=['ProductMatch','DealTruth','PriceWatch'][stage];\n  const active=s.mode==='live';\n  let results=[];\n  if(active&&ids.length){\n    if(!plan.send||s.executionId!==String($execution.id)||!Number.isInteger(packet.statusCode)||\n      packet.statusCode<200||packet.statusCode>=300||!Array.isArray(packet.body))\n      throw Error('Missing paid response. Inspect Apify Runs before continuing.');\n    results=packet.body;\n    s.sent+=ids.length;\n  }else{\n    if(packet.send!==false||packet.stage!==stage)throw Error('Invalid offline routing.');\n    if(s.mode==='demo'&&ids.length){\n      if(JSON.stringify(plan.payload)!==JSON.stringify(saved.payload))\n        throw Error('Use preview mode for modified demo data.');\n      results=saved.rows;\n    }\n  }\n  if(s.mode==='preview'){\n    return [{json:{mode:'preview',offers:s.rows.length,maxUsd:s.maxUsd,checksSubmitted:0,estimatedEventChargesUsd:'0.00',\n      jobJson:JSON.stringify(s.job),message:'Local estimate only. A live job requires a separate approved ticket.'}}];\n  }\n  if(results.length!==ids.length||results.some((r,i)=>r?.index!==i||typeof r.ok!=='boolean'))\n    throw Error('Incomplete or unordered response. Inspect Apify Runs and do not replay.');\n  const valid=results.filter(r=>r.ok).length;\n  if(active)s.valid+=valid;\n  if(ids.length)s.stages.push({stage:stageName,input:ids.length,valid,maxUsd:plan.cap});\n  const next=[];\n  const cents=n=>Math.round(n*100);\n  results.forEach((r,j)=>{\n    const i=ids[j],o=s.job.offers[i],row=s.rows[i];\n    row.checks.push(stageName);\n    const stop=(decision,...reasons)=>Object.assign(row,{decision,reasons});\n    if(!r.ok)return stop('review',stageName+'_error');\n    if(stage===0){\n      if(r.titleA!==s.job.targetTitle||r.titleB!==o.title||!['match','review','different'].includes(r.status))throw Error('Invalid variant response.');\n      row.match=r.status;\n      if(r.status!=='match')return stop(r.status==='different'?'excluded':'review',...(r.reasons?.length&&Array.isArray(r.reasons)?r.reasons:[r.status]));\n    }else{\n      if(r.title!==o.title||r.price!==o.price||r.currency!==s.job.currency)throw Error('Unexpected offer, price or currency.');\n      if(stage===1){\n        const flags=Array.isArray(r.flags)?r.flags.map(f=>f.code):['missing_flags'];\n        if(r.conditional===true||flags.includes('unavailable'))return stop('excluded',...(flags.length?flags:['conditional']));\n        if(r.status!=='ok'||r.conditional!==false||flags.length)return stop('review',...(flags.length?flags:['uncertain_terms']));\n        if(o.shipping==null||!Number.isFinite(r.total)||cents(r.total)!==cents(r.price)+cents(o.shipping))\n          return stop('review','unconfirmed_delivery');\n        row.delivered=r.total;\n        if(r.total>s.job.limit)return stop('excluded','over_limit');\n        if(!/^(?:in[ -]?stock|available|en stock|disponible)$/i.test(o.availability||''))return stop('review','unconfirmed_stock');\n        if(!o.terms)return stop('review','unconfirmed_terms');\n      }else{\n        if(!['first','up','down','stable'].includes(r.status)||r.conditional!==false||!Array.isArray(r.dealFlags)||r.dealFlags.length||\n          r.previousPrice!==(o.previousPrice??null)||r.targetPrice!==s.job.limit||typeof r.alert!=='boolean')\n          return stop('review','unconfirmed_price');\n        row.decision='candidate';\n        row.priceWatch={status:r.status,change:r.change,percent:r.changePercent,alert:r.alert};\n        return;\n      }\n    }\n    next.push(i);\n  });\n  s.indices=next;\n  if(stage<2&&next.length)return dispatch(s,stage+1);\n  const candidates=s.rows.filter(x=>x.decision==='candidate').sort((a,b)=>a.delivered-b.delivered).map(x=>x.row);\n  return [{json:{mode:s.mode,currency:s.job.currency,limit:s.job.limit,offers:s.rows.length,maxUsd:s.maxUsd,\n    checksSubmitted:s.sent,validResults:s.valid,estimatedEventChargesUsd:(s.valid/100).toFixed(2),confirmedChargesUsd:null,\n    stages:s.stages,candidates,rows:s.rows,finished:true}}];"
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2415",
+      "name": "Continue DealTruth?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2900,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c37f1b3d-de29-4505-b87e-d080252f3615",
+              "leftValue": "={{ $json.state !== undefined }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2416",
+      "name": "Send PriceWatch?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3130,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c37f1b3d-de29-4505-b87e-d080252f3616",
+              "leftValue": "={{ $json.send === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2417",
+      "name": "Paid PriceWatch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        3350,
+        -35
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.send === true && $json.stage === 2 && $json.state.executionId === String($execution.id) && $json.state.until > Date.now() ? \"https://api.apify.com/v2/actors/cozy_upgrade~prismmarket-pricewatch/run-sync-get-dataset-items\" : \"\" }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.send === true && $json.stage === 2 && $json.state.executionId === String($execution.id) && $json.state.until > Date.now() ? JSON.stringify($json.payload) : \"\" }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "={{ $json.cap }}"
+            },
+            {
+              "name": "restartOnError",
+              "value": "false"
+            },
+            {
+              "name": "forcePermissionLevel",
+              "value": "LIMITED_PERMISSIONS"
+            },
+            {
+              "name": "timeout",
+              "value": "150"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 180000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true,
+              "neverError": false
+            }
+          }
+        }
+      },
+      "disabled": true,
+      "executeOnce": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2418",
+      "name": "Check PriceWatch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3570,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "function dispatch(s,stage){\n  const indices=s.indices;\n  const send=s.mode==='live'&&indices.length>0;\n  if(send&&(s.until<=Date.now()||s.executionId!==String($execution.id)||s.sent+indices.length>s.rows.length*3))\n    throw Error('Stop. Authorization has expired or the scope changed.');\n  const {offers,currency,limit,targetTitle}=s.job;\n  const payload={items:indices.map(i=>{\n    const {title,price,availability,terms,shipping,previousPrice}=offers[i];\n    if(stage===0)return {a:{title:targetTitle},b:{title}};\n    const offer={title,price,currency};\n    if(availability)offer.availability=availability;\n    if(shipping!=null)offer.shipping=shipping;\n    if(stage===1){\n      if(terms)offer.terms=terms;\n      return {offer};\n    }\n    const item={offer,targetPrice:limit,targetCurrency:currency};\n    if(previousPrice!=null)Object.assign(item,{previousPrice,previousCurrency:currency});\n    return item;\n  })};\n  if(stage===2)payload.saveHistory=false;\n  return [{json:{send,stage,cap:(indices.length/100).toFixed(2),payload,state:s}}];\n}\nconst origin=\"Check DealTruth\",stage=2,saved={\"payload\":{\"items\":[{\"offer\":{\"title\":\"Prism P8 noir 128 Go neuf\",\"price\":429,\"currency\":\"EUR\",\"availability\":\"In stock\",\"shipping\":4},\"targetPrice\":450,\"targetCurrency\":\"EUR\",\"previousPrice\":469,\"previousCurrency\":\"EUR\"}],\"saveHistory\":false},\"rows\":[{\"index\":0,\"ok\":true,\"title\":\"Prism P8 noir 128 Go neuf\",\"price\":429,\"currency\":\"EUR\",\"previousPrice\":469,\"previousCurrency\":\"EUR\",\"targetPrice\":450,\"targetReached\":true,\"change\":-40,\"changePercent\":-8.53,\"status\":\"down\",\"alert\":true,\"condition\":\"new\",\"conditional\":false,\"dealFlags\":[],\"availability\":\"In stock\"}]};\n  const plan=$(origin).first().json;\n  const all=$input.all(),packet=all[0]?.json;\n  if(all.length!==1||plan.stage!==stage||!packet)throw Error('Unexpected stage response.');\n  const s=JSON.parse(JSON.stringify(plan.state));\n  const ids=s.indices;\n  const stageName=['ProductMatch','DealTruth','PriceWatch'][stage];\n  const active=s.mode==='live';\n  let results=[];\n  if(active&&ids.length){\n    if(!plan.send||s.executionId!==String($execution.id)||!Number.isInteger(packet.statusCode)||\n      packet.statusCode<200||packet.statusCode>=300||!Array.isArray(packet.body))\n      throw Error('Missing paid response. Inspect Apify Runs before continuing.');\n    results=packet.body;\n    s.sent+=ids.length;\n  }else{\n    if(packet.send!==false||packet.stage!==stage)throw Error('Invalid offline routing.');\n    if(s.mode==='demo'&&ids.length){\n      if(JSON.stringify(plan.payload)!==JSON.stringify(saved.payload))\n        throw Error('Use preview mode for modified demo data.');\n      results=saved.rows;\n    }\n  }\n  if(s.mode==='preview'){\n    return [{json:{mode:'preview',offers:s.rows.length,maxUsd:s.maxUsd,checksSubmitted:0,estimatedEventChargesUsd:'0.00',\n      jobJson:JSON.stringify(s.job),message:'Local estimate only. A live job requires a separate approved ticket.'}}];\n  }\n  if(results.length!==ids.length||results.some((r,i)=>r?.index!==i||typeof r.ok!=='boolean'))\n    throw Error('Incomplete or unordered response. Inspect Apify Runs and do not replay.');\n  const valid=results.filter(r=>r.ok).length;\n  if(active)s.valid+=valid;\n  if(ids.length)s.stages.push({stage:stageName,input:ids.length,valid,maxUsd:plan.cap});\n  const next=[];\n  const cents=n=>Math.round(n*100);\n  results.forEach((r,j)=>{\n    const i=ids[j],o=s.job.offers[i],row=s.rows[i];\n    row.checks.push(stageName);\n    const stop=(decision,...reasons)=>Object.assign(row,{decision,reasons});\n    if(!r.ok)return stop('review',stageName+'_error');\n    if(stage===0){\n      if(r.titleA!==s.job.targetTitle||r.titleB!==o.title||!['match','review','different'].includes(r.status))throw Error('Invalid variant response.');\n      row.match=r.status;\n      if(r.status!=='match')return stop(r.status==='different'?'excluded':'review',...(r.reasons?.length&&Array.isArray(r.reasons)?r.reasons:[r.status]));\n    }else{\n      if(r.title!==o.title||r.price!==o.price||r.currency!==s.job.currency)throw Error('Unexpected offer, price or currency.');\n      if(stage===1){\n        const flags=Array.isArray(r.flags)?r.flags.map(f=>f.code):['missing_flags'];\n        if(r.conditional===true||flags.includes('unavailable'))return stop('excluded',...(flags.length?flags:['conditional']));\n        if(r.status!=='ok'||r.conditional!==false||flags.length)return stop('review',...(flags.length?flags:['uncertain_terms']));\n        if(o.shipping==null||!Number.isFinite(r.total)||cents(r.total)!==cents(r.price)+cents(o.shipping))\n          return stop('review','unconfirmed_delivery');\n        row.delivered=r.total;\n        if(r.total>s.job.limit)return stop('excluded','over_limit');\n        if(!/^(?:in[ -]?stock|available|en stock|disponible)$/i.test(o.availability||''))return stop('review','unconfirmed_stock');\n        if(!o.terms)return stop('review','unconfirmed_terms');\n      }else{\n        if(!['first','up','down','stable'].includes(r.status)||r.conditional!==false||!Array.isArray(r.dealFlags)||r.dealFlags.length||\n          r.previousPrice!==(o.previousPrice??null)||r.targetPrice!==s.job.limit||typeof r.alert!=='boolean')\n          return stop('review','unconfirmed_price');\n        row.decision='candidate';\n        row.priceWatch={status:r.status,change:r.change,percent:r.changePercent,alert:r.alert};\n        return;\n      }\n    }\n    next.push(i);\n  });\n  s.indices=next;\n  if(stage<2&&next.length)return dispatch(s,stage+1);\n  const candidates=s.rows.filter(x=>x.decision==='candidate').sort((a,b)=>a.delivered-b.delivered).map(x=>x.row);\n  return [{json:{mode:s.mode,currency:s.job.currency,limit:s.job.limit,offers:s.rows.length,maxUsd:s.maxUsd,\n    checksSubmitted:s.sent,validResults:s.valid,estimatedEventChargesUsd:(s.valid/100).toFixed(2),confirmedChargesUsd:null,\n    stages:s.stages,candidates,rows:s.rows,finished:true}}];"
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2419",
+      "name": "Return report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4020,
+        415
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "    const a=$input.all();\n    if(a.length!==1||(!a[0].json.finished&&a[0].json.mode!=='preview'))throw Error('Missing report.');\n    return a;"
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2420",
+      "name": "1 · Start free",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -380
+      ],
+      "parameters": {
+        "content": "## Try the saved example\nExecute the manual demo with the four operations disabled. Open **Return report**. Mira is the only candidate. For an offline quote, set mode to preview and replace job with your 1–50 row shopping-job.json.\n\n**FR** Démo gratuite. Pour un devis local, utilisez le mode preview avec votre export Shopping Autopilot.",
+        "width": 690,
+        "height": 236,
+        "color": 4
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2421",
+      "name": "2 · One approval",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        740,
+        -380
+      ],
+      "parameters": {
+        "content": "## Optional sub-workflow\nAuthorize one row in the PrismApprovals Data Table. Run from a trusted parent with the row ID only. Review the [setup guide](https://prismmarket.f-rbond.chatgpt.site/downloads/AUTOPILOT.md) before enabling the claim and paid nodes. Never retry a paid execution.\n\n**FR** Une autorisation correspond à une ligne. Désactivez toute relance.",
+        "width": 690,
+        "height": 236,
+        "color": 5
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2422",
+      "name": "3 · ProductMatch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1500,
+        -380
+      ],
+      "parameters": {
+        "content": "## Match variants\nOnly confirmed matches reach DealTruth. A review or a different product stops here. Only titles leave the workflow at this step.\n\n**FR** Seules les variantes identiques poursuivent le parcours.",
+        "width": 690,
+        "height": 236,
+        "color": 6
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2423",
+      "name": "4 · DealTruth",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2260,
+        -380
+      ],
+      "parameters": {
+        "content": "## Check delivered cost\nSkip conditional offers and unavailable items. Require confirmed shipping, terms, stock and a delivered total within budget.\n\n**FR** Vérification des frais de port, du stock et des conditions.",
+        "width": 690,
+        "height": 236,
+        "color": 4
+      }
+    },
+    {
+      "id": "cb4827d8-e315-4262-b7c1-dd44873c2424",
+      "name": "5 · PriceWatch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3020,
+        -380
+      ],
+      "parameters": {
+        "content": "## Compare item prices\nSupply a comparable previousPrice to see price changes. No stored history. No purchases. Maximum charge across all three Actors is USD 1.50 per 50 offers.\n\n**FR** Comparaison hors port. Aucun achat. Plafond de 1,50 USD pour 50 offres.",
+        "width": 690,
+        "height": 236,
+        "color": 3
+      }
+    }
+  ],
+  "connections": {
+    "Try offline": {
+      "main": [
+        [
+          {
+            "node": "Demo or preview",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Demo or preview": {
+      "main": [
+        [
+          {
+            "node": "Validate request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive one export": {
+      "main": [
+        [
+          {
+            "node": "Validate request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate request": {
+      "main": [
+        [
+          {
+            "node": "Claim required?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim required?": {
+      "main": [
+        [
+          {
+            "node": "Claim one approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare ProductMatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim one approval": {
+      "main": [
+        [
+          {
+            "node": "Prepare ProductMatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare ProductMatch": {
+      "main": [
+        [
+          {
+            "node": "Send ProductMatch?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send ProductMatch?": {
+      "main": [
+        [
+          {
+            "node": "Paid ProductMatch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check ProductMatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paid ProductMatch": {
+      "main": [
+        [
+          {
+            "node": "Check ProductMatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check ProductMatch": {
+      "main": [
+        [
+          {
+            "node": "Continue ProductMatch?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue ProductMatch?": {
+      "main": [
+        [
+          {
+            "node": "Send DealTruth?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send DealTruth?": {
+      "main": [
+        [
+          {
+            "node": "Paid DealTruth",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check DealTruth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paid DealTruth": {
+      "main": [
+        [
+          {
+            "node": "Check DealTruth",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check DealTruth": {
+      "main": [
+        [
+          {
+            "node": "Continue DealTruth?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continue DealTruth?": {
+      "main": [
+        [
+          {
+            "node": "Send PriceWatch?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send PriceWatch?": {
+      "main": [
+        [
+          {
+            "node": "Paid PriceWatch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check PriceWatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paid PriceWatch": {
+      "main": [
+        [
+          {
+            "node": "Check PriceWatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check PriceWatch": {
+      "main": [
+        [
+          {
+            "node": "Return report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveExecutionProgress": false,
+    "callerPolicy": "workflowsFromSameOwner"
+  }
+}
