@@ -1,0 +1,38 @@
+[
+  {
+    "title": "Prism P8 noir 256 Go neuf",
+    "price": 369,
+    "shipping": 0,
+    "availability": "In stock",
+    "currency": "EUR",
+    "source": "Atlas"
+  },
+  {
+    "title": "Prism P8 noir 128 Go neuf",
+    "price": 399,
+    "shipping": 0,
+    "terms": "Prix après reprise de votre ancien téléphone et souscription à un forfait mobile.",
+    "availability": "In stock",
+    "currency": "EUR",
+    "source": "Nova"
+  },
+  {
+    "title": "Prism P8 noir 128 Go neuf",
+    "price": 419,
+    "shipping": 0,
+    "terms": "Achat comptant.",
+    "availability": "Out of stock",
+    "currency": "EUR",
+    "source": "Orion"
+  },
+  {
+    "title": "Prism P8 noir 128 Go neuf",
+    "price": 429,
+    "shipping": 4,
+    "terms": "Achat comptant.",
+    "availability": "In stock",
+    "previousPrice": 469,
+    "currency": "EUR",
+    "source": "Mira"
+  }
+]
