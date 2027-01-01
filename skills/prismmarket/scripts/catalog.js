@@ -35,7 +35,7 @@ const idOf = (s,mpn=false) => {
 };
 
 // Preserve line numbers even when a quoted Shopify description spans several lines.
-function* readRows(text,fail) {
+export function* readRows(text,fail) {
   if(typeof text!=='string'||text.length>maxBytes||new TextEncoder().encode(text).length>maxBytes)
     fail(0,'Use a UTF-8 CSV up to 2 MiB.','Utilisez un CSV UTF-8 de 2 Mio au maximum.');
   if(/[\0\uFFFD]/.test(text)) fail(0,'Invalid UTF-8 text.','Texte UTF-8 invalide.');
