@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "prismmarket": {
+      "type": "http",
+      "url": "https://mcp.apify.com?tools=cozy_upgrade/prismmarket-dealtruth,cozy_upgrade/prismmarket-pricewatch,cozy_upgrade/prismmarket-productmatch"
+    }
+  }
+}
