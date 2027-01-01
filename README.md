@@ -10,6 +10,16 @@ Compare two supplier listings, spot a trade-in requirement behind a discount, or
 | Check the conditions behind an advertised price | [DealTruth](https://apify.com/cozy_upgrade/prismmarket-dealtruth) | [Offer terms](examples/dealtruth.json) | [JSON](n8n/dealtruth.json) |
 | Check price changes, stock and target prices | [PriceWatch](https://apify.com/cozy_upgrade/prismmarket-pricewatch) | [Price observations](examples/pricewatch.json) | [JSON](n8n/pricewatch.json) |
 
+## Shopping Autopilot for Google Shopping
+
+[Try the free local preview](https://prismmarket.f-rbond.chatgpt.site/shopping/) or [open the automation guide](SHOPPING.md). Import an existing JSON export, check the exact variant, remove conditional prices and compare in-stock offers within a delivered budget. Use [four fictional offers](examples/shopping.json) for a free offline quote. The optional Apify workflow needs a buyer-approved maximum of USD 0.03 per accepted offer. It never orders products or buys credits.
+
+```sh
+node skills/prismmarket/scripts/shopping.mjs examples/shopping.json --target "Prism P8 noir 128 Go neuf" --currency EUR --limit 450
+```
+
+[Essayer Shopping Autopilot en français](https://prismmarket.f-rbond.chatgpt.site/fr/shopping/).
+
 ## Free preview
 
 Extract the [download](https://prismmarket.f-rbond.chatgpt.site/downloads/prismmarket-agents.zip) and use Node 22+ in the extracted folder. No dependency installation, API key or wallet is needed for either check.
