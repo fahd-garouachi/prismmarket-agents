@@ -1,0 +1,300 @@
+{
+  "name": "Review Shopify variants against a supplier catalog with PrismMarket ProductMatch",
+  "active": false,
+  "nodes": [
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f201",
+      "name": "Manual start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f202",
+      "name": "Store and supplier",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"mode\": \"demo\",\n  \"shop\": \"\",\n  \"skuPrefix\": \"\",\n  \"sameSku\": false,\n  \"approvedUsd\": \"\",\n  \"supplier\": [\n    {\n      \"title\": \"Prism P8 black 128 GB brand new\",\n      \"barcode\": \"9520000000011\",\n      \"sku\": \"P8-128\"\n    },\n    {\n      \"title\": \"Prism P9 black 128 GB brand new\",\n      \"barcode\": \"9520000000028\",\n      \"sku\": \"P9-128\"\n    }\n  ]\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f203",
+      "name": "Validate settings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const values = $input.all();\nif (values.length!==1) throw Error('Provide exactly one settings object.');\nconst c=values[0].json;\nconst fields=['mode','shop','skuPrefix','sameSku','approvedUsd','supplier'];\nif (Object.keys(c).length!==fields.length || !Object.keys(c).every(k=>fields.includes(k)) ||\n    !['demo','preview','live'].includes(c.mode) || typeof c.sameSku!=='boolean' ||\n    typeof c.skuPrefix!=='string' || (c.skuPrefix && !/^[a-zA-Z0-9_-]{1,48}$/.test(c.skuPrefix)) ||\n    typeof c.shop!=='string' || (c.mode!=='demo' && !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(c.shop)) ||\n    !Array.isArray(c.supplier) || !c.supplier.length || c.supplier.length>50) {\n  throw Error('Check settings. Supply 1–50 products and a shop handle only. No URLs or credentials.');\n}\nif (typeof c.approvedUsd!=='string' || (c.mode==='live' ? !/^0\\.(?:0[1-9]|[1-4]\\d|50)$/.test(c.approvedUsd) : c.approvedUsd!=='')) {\n  throw Error('Set approvedUsd to an exact 0.01–0.50 string only in live mode. Otherwise leave it empty.');\n}\nif (c.supplier.some(v=>!v||typeof v!=='object'||Array.isArray(v)||!Object.keys(v).every(k=>['title','barcode','sku'].includes(k)))) {\n  throw Error('Supplier objects may contain only title, barcode and sku.');\n}\nconst shopUrl=c.mode==='demo'?'':'https://'+c.shop+'.myshopify.com/admin/api/2026-10/graphql.json';\nreturn [{json:{shopUrl,filter:c.skuPrefix?'sku:'+c.skuPrefix+'*':null}}];"
+      }
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f204",
+      "name": "Read Shopify variants",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "options": {
+          "timeout": 180000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true,
+              "neverError": false
+            }
+          }
+        },
+        "url": "={{ $json.shopUrl || \"\" }}",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={{ JSON.stringify({ query: \"query CatalogVariants($filter: String) { productVariants(first: 50, query: $filter) { nodes { displayName barcode sku } pageInfo { hasNextPage } } }\", variables: { filter: $json.filter } }) }}"
+      },
+      "disabled": true,
+      "executeOnce": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f205",
+      "name": "Pair variants",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const fixture=[{\"displayName\":\"Prism P8 noir 128 Go neuf\",\"barcode\":\"9520000000011\",\"sku\":\"P8-BLK\"},{\"displayName\":\"Prism P9 noir 256 Go neuf\",\"barcode\":\"9520000000028\",\"sku\":\"P9-BLK\"},{\"displayName\":\"Prism H2 casque\",\"barcode\":null,\"sku\":\"H2\"}];\nconst config=$('Store and supplier').first().json;\nconst inputs=$input.all(),pre=config.mode==='demo';\nif (inputs.length!==1) throw Error('Expected one response from Shopify.');\nconst response=inputs[0].json;\nlet store;\nif (pre) {\n  if (response.shopUrl!=='') throw Error('Disable both HTTP nodes for the local demo.');\n  store=fixture;\n} else {\n  const body=response.body;\n  if (response.statusCode!==200 || !body || body.errors?.length || body.extensions?.search?.some(s=>s.warnings?.length)) {\n    throw Error('Shopify read failed. Verify the shop, read_products scope and SKU filter.');\n  }\n  const group=body.data?.productVariants;\n  if (!Array.isArray(group?.nodes) || group.nodes.length>50 || group.pageInfo?.hasNextPage!==false) {\n    throw Error('Incomplete catalog. Use a narrower SKU prefix or a full CSV export. No batch submitted.');\n  }\n  store=group.nodes;\n}\nfunction clean(raw,index,side) {\n  const value=side==='shopify'?raw?.displayName:raw?.title;\n  const title=typeof value==='string'?value.trim():'';\n  const gtin=typeof raw?.barcode==='string'?raw.barcode.replace(/[ -]/g,''):'';\n  const sku=typeof raw?.sku==='string'?raw.sku.trim():'';\n  let reason='';\n  if ((title.match(/[\\p{L}\\d]/gu)||[]).length<3 || title.length>1500 ||\n      /(?:https?:\\/\\/|www\\.|[\\u0000-\\u001f]|apify_api_|ghp_|shpat_|bearer\\s|[\\w.-]+@[\\w.-]+\\.[a-z]{2,}\\b)/i.test(title)) reason='invalid_title';\n  if (raw?.barcode!=null && raw.barcode!=='' && (!/^(?:\\d{8}|\\d{12,14})$/.test(gtin) || /^0+$/.test(gtin) ||\n      [...gtin].reverse().reduce((s,c,i)=>s+Number(c)*(i%2?3:1),0)%10)) reason='invalid_barcode';\n  const shared=config.sameSku && /^[a-zA-Z0-9][a-zA-Z0-9._/-]{2,127}$/.test(sku) &&\n    !/^(?:none|unknown|null|n\\/a|0+)$/i.test(sku);\n  const keys=[];\n  if (gtin && reason!=='invalid_barcode') keys.push('gtin:'+gtin.padStart(14,'0'));\n  if (shared) keys.push('sku:'+sku);\n  if (!keys.length && !reason) reason='no_identifier';\n  return {entry: {side,row:index+1,title:reason==='invalid_title'?'':title},keys,reason,\n    product: {title,...(gtin?{gtin}:{})}};\n}\nconst left=store.map((r,i)=>clean(r,i,'shopify'));\nconst right=config.supplier.map((r,i)=>clean(r,i,'supplier'));\nfunction byKey(rows) {\n  const index=new Map();\n  for (const row of rows) for (const key of row.keys) index.set(key,index.has(key)?null:row);\n  return index;\n}\nconst a=byKey(left),b=byKey(right);\nfunction lookup(row,own,other) {\n  if (row.reason) return {reason:row.reason};\n  if (row.keys.some(k=>own.get(k)===null || other.get(k)===null)) return {reason:'duplicate'};\n  const candidates=[...new Set(row.keys.map(k=>other.get(k)).filter(Boolean))];\n  if (!candidates.length) return {reason:'no_match'};\n  if (candidates.length!==1 || candidates[0].reason) return {reason:'ambiguous'};\n  const peer=candidates[0];\n  const gtin=x=>x.keys.find(k=>k.startsWith('gtin:'));\n  if (gtin(row)&&gtin(peer)&&gtin(row)!==gtin(peer)) return {reason:'barcode_conflict'};\n  const key=row.keys.find(k=>peer.keys.includes(k));\n  return {peer,via:key.split(':')[0]};\n}\nconst items=[],pairs=[],skipped=[],used=new Set();\nfor (const l of left) {\n  const {peer:r,reason,via}=lookup(l,a,b);\n  if (!r||lookup(r,b,a).peer!==l) {\n    skipped.push({...l.entry,reason:reason||'ambiguous'}); continue;\n  }\n  used.add(r);\n  pairs.push({shopRow:l.entry.row,supplierRow:r.entry.row,via});\n  items.push({a:l.product,b:r.product});\n}\nfor(const r of right) if(!used.has(r)) skipped.push({...r.entry,reason:lookup(r,b,a).reason||'ambiguous'});\nconst cap=(items.length/100).toFixed(2);\nconst allowPaid=config.mode==='live';\nif (allowPaid && (!items.length || items.length>50 || cap!==config.approvedUsd)) {\n  throw Error('Pair count differs from approval or is zero. Preview the current batch before a new approval.');\n}\nreturn [{json:{mode:config.mode,pairs,skipped,cap,allowPaid,payload:{items},preview:true}}];"
+      }
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f206",
+      "name": "Paid ProductMatch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1200,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "authentication": "genericCredentialType",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "options": {
+          "timeout": 180000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true,
+              "neverError": false
+            }
+          }
+        },
+        "url": "={{ $json.allowPaid === true ? \"https://api.apify.com/v2/actors/cozy_upgrade~prismmarket-productmatch/run-sync-get-dataset-items\" : \"\" }}",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "={{ $json.cap }}"
+            },
+            {
+              "name": "restartOnError",
+              "value": "false"
+            },
+            {
+              "name": "forcePermissionLevel",
+              "value": "LIMITED_PERMISSIONS"
+            },
+            {
+              "name": "timeout",
+              "value": "150"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "jsonBody": "={{ $json.allowPaid === true ? JSON.stringify($json.payload) : \"\" }}"
+      },
+      "disabled": true,
+      "executeOnce": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f207",
+      "name": "Review decisions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const demo={\"items\":[{\"a\":{\"title\":\"Prism P8 noir 128 Go neuf\",\"gtin\":\"9520000000011\"},\"b\":{\"title\":\"Prism P8 black 128 GB brand new\",\"gtin\":\"9520000000011\"}},{\"a\":{\"title\":\"Prism P9 noir 256 Go neuf\",\"gtin\":\"9520000000028\"},\"b\":{\"title\":\"Prism P9 black 128 GB brand new\",\"gtin\":\"9520000000028\"}}],\"results\":[{\"index\":0,\"ok\":true,\"status\":\"match\",\"reasons\":[\"Même code GTIN valide\",\"Capacité identique (128 Go)\",\"Couleur identique (noir)\",\"Référence commune dans les titres\"]},{\"index\":1,\"ok\":true,\"status\":\"review\",\"reasons\":[\"Capacité différente (256 Go ≠ 128 Go)\",\"Même code GTIN valide\",\"Couleur identique (noir)\",\"Référence commune dans les titres\"]}]};\nconst p=$('Pair variants').first().json;\nconst inputs=$input.all();\nif(inputs.length!==1) throw Error('Unexpected response. Inspect Apify Runs before any retry.');\nconst packet=inputs[0].json;\nlet results=null;\nif(p.mode==='live') {\n  results=packet.body;\n  if(!p.allowPaid || !Number.isInteger(packet.statusCode) || packet.statusCode<200 || packet.statusCode>=300 ||\n     !Array.isArray(results) || results.length!==p.pairs.length ||\n     results.some((r,i)=>r?.index!==i || typeof r.ok!=='boolean' ||\n      (r.ok && !['match','review','different'].includes(r.status)))) {\n    throw Error('Missing or incomplete paid response. Check Apify Runs before any retry.');\n  }\n} else {\n  if (packet.preview!==true) throw Error('Disable Paid ProductMatch unless running in live mode.');\n  if (p.mode==='demo' && JSON.stringify(p.payload.items)===JSON.stringify(demo.items)) results=demo.results;\n}\nconst mode=results?p.mode:'preview';\nconst actions={match:'candidate',different:'keep_separate',review:'review'};\nconst rows=p.pairs.map((pair,i)=>{\n  const row=results?.[i];\n  return {...pair,...p.payload.items[i],decision:row?(row.ok?actions[row.status]:'fix_input'):'pending',\n    reasons:Array.isArray(row?.reasons)?row.reasons:[]};\n});\nconst order=['fix_input','review','keep_separate','candidate','pending'];\nrows.sort((a,b)=>order.indexOf(a.decision)-order.indexOf(b.decision)||a.shopRow-b.shopRow);\nreturn [{json:{mode,shopifyRead:p.mode!=='demo',sentToApify:mode==='live',batchCapUsd:p.cap,pairCount:rows.length,\n  estimatedFeeUsd:mode==='live'?(results.filter(r=>r.ok).length/100).toFixed(2):'0.00',\n  confirmedFeeUsd:null,rows,skipped:p.skipped}}];"
+      }
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f208",
+      "name": "Local demo",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -88,
+        -326
+      ],
+      "parameters": {
+        "content": "## Test without accounts\nKeep both HTTP nodes disabled. Execute workflow. Two fictional products share barcodes with the supplier. One storage conflict needs review.\n\n**FR** Exécutez la démo sans activer les nœuds HTTP. Une capacité est à vérifier.",
+        "width": 487,
+        "height": 265,
+        "color": 4
+      }
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f209",
+      "name": "Read only",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        422,
+        -326
+      ],
+      "parameters": {
+        "content": "## Preview Shopify\nSet mode to preview, enter the shop handle and supplier rows. Enable only Read Shopify variants with an X-Shopify-Access-Token header credential limited to read_products. Up to 50 variants and 50 supplier rows.\n\n**FR** Mode preview, lecture seule. Réduisez la sélection avec skuPrefix si nécessaire.",
+        "width": 487,
+        "height": 265,
+        "color": 5
+      }
+    },
+    {
+      "id": "cd533ad2-9522-4088-874a-86b5d205f210",
+      "name": "Optional run",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        932,
+        -326
+      ],
+      "parameters": {
+        "content": "## Optional paid check\nConfirm the rows and cost. Set mode to live and approvedUsd to the exact cap. Enable Paid ProductMatch with the buyer’s Bearer Auth credential. One check costs $0.01 per valid pair. No store updates.\n\n**FR** Accord obligatoire, plafond de 0,50 $ par exécution. Aucun changement dans la boutique.",
+        "width": 487,
+        "height": 265,
+        "color": 3
+      }
+    }
+  ],
+  "connections": {
+    "Manual start": {
+      "main": [
+        [
+          {
+            "node": "Store and supplier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store and supplier": {
+      "main": [
+        [
+          {
+            "node": "Validate settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate settings": {
+      "main": [
+        [
+          {
+            "node": "Read Shopify variants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Shopify variants": {
+      "main": [
+        [
+          {
+            "node": "Pair variants",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pair variants": {
+      "main": [
+        [
+          {
+            "node": "Paid ProductMatch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paid ProductMatch": {
+      "main": [
+        [
+          {
+            "node": "Review decisions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false
+  }
+}
