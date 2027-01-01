@@ -10,6 +10,18 @@ Use PrismMarket for product matching across store and supplier CSV files, Shopif
 | Check the conditions behind an advertised price | [DealTruth](https://apify.com/cozy_upgrade/prismmarket-dealtruth) | [Offer terms](examples/dealtruth.json) | [JSON](n8n/dealtruth.json) |
 | Check price changes, stock and target prices | [PriceWatch](https://apify.com/cozy_upgrade/prismmarket-pricewatch) | [Price observations](examples/pricewatch.json) | [JSON](n8n/pricewatch.json) |
 
+## Agent Quick Start
+
+[Free offline quote](START.md) · [Quick Check](https://prismmarket.f-rbond.chatgpt.site/catalog/#quick) · [Google Merchant Center](MERCHANT.md) · [Competitor Watch](WATCH.md) · [n8n Autopilot](AUTOPILOT.md) · [Download workflow](n8n/autopilot.json)
+
+Run this command from the extracted kit with Node.js 22.12+. It estimates the first five fictional pairs without a token or network access. Add two catalog paths or one exported job for your own data. Keep runs offline until the buyer approves the exact data and cap. Five valid ProductMatch results cost at most USD 0.05.
+
+```sh
+node skills/prismmarket/scripts/start.mjs
+```
+
+[Guide en français](https://prismmarket.f-rbond.chatgpt.site/fr/start/) · [Suivre les changements de prix](https://prismmarket.f-rbond.chatgpt.site/fr/watch/). Les démonstrations restent gratuites. Réservez les analyses payantes aux données réelles autorisées.
+
 ## Catalog Autopilot for CSV and Shopify
 
 [Try the free demo](https://prismmarket.f-rbond.chatgpt.site/catalog/) · [Catalog guide](CATALOG.md) · [Install in VS Code or Cursor](https://prismmarket.f-rbond.chatgpt.site/catalog/#connect)
