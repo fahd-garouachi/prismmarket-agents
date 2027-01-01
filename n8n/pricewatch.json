@@ -1,0 +1,224 @@
+{
+  "name": "Check stock warnings before acting on supplier price alerts with PriceWatch",
+  "active": false,
+  "nodes": [
+    {
+      "id": "85af97ed-428f-4dc9-a93a-6ad530cf0c11",
+      "name": "Manual start",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "85af97ed-428f-4dc9-a93a-6ad530cf0c12",
+      "name": "Batch input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        256,
+        0
+      ],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"saveHistory\": false,\n  \"items\": [\n    {\n      \"offer\": {\n        \"title\": \"Prism T6 shipping labels, 6 rolls\",\n        \"seller\": \"Example Warehouse A\",\n        \"price\": 36,\n        \"currency\": \"USD\",\n        \"shipping\": 0,\n        \"availability\": \"Out of stock\"\n      },\n      \"previousPrice\": 40,\n      \"previousCurrency\": \"USD\",\n      \"targetPrice\": 38,\n      \"targetCurrency\": \"USD\"\n    },\n    {\n      \"offer\": {\n        \"title\": \"Prism T6 shipping labels, 6 rolls\",\n        \"seller\": \"Example Warehouse B\",\n        \"price\": 38,\n        \"currency\": \"USD\",\n        \"shipping\": 0,\n        \"availability\": \"In stock\"\n      },\n      \"previousPrice\": 38,\n      \"previousCurrency\": \"USD\",\n      \"targetPrice\": 38,\n      \"targetCurrency\": \"USD\"\n    }\n  ]\n}",
+        "options": {}
+      }
+    },
+    {
+      "id": "85af97ed-428f-4dc9-a93a-6ad530cf0c13",
+      "name": "Check batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        512,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const tool = \"pricewatch\";\nconst incoming = $input.all();\nif (incoming.length !== 1) throw new Error('Provide exactly one batch. / Fournissez un seul lot.');\nconst payload = incoming[0].json;\nconst object = value => value !== null && typeof value === 'object' && !Array.isArray(value);\nconst validKeys = (data, keys) => object(data) && Object.keys(data).every(key => keys.includes(key));\nconst money = n => Number.isFinite(n) && n >= 0 && n <= 1e10;\nconst currency = s => typeof s === 'string' && /^[A-Za-z]{3}$/.test(s);\nconst isWatch = tool === 'pricewatch';\nconst isPair = tool === 'productmatch';\nif (!validKeys(payload, isWatch ? ['items', 'saveHistory'] : ['items']) ||\n    ('saveHistory' in payload && payload.saveHistory !== false) ||\n    !Array.isArray(payload.items) || !payload.items.length || payload.items.length > 50) {\n  throw new Error('Use 1–50 rows in items. History must be off. / Utilisez 1 à 50 lignes dans items, sans historique.');\n}\nconst allowed = isPair ? ['a', 'b'] : isWatch\n  ? ['offer', 'previousPrice', 'previousCurrency', 'targetPrice', 'targetCurrency']\n  : ['offer', 'target'];\nfor (const [i, row] of payload.items.entries()) {\n  const invalid = field => { throw new Error('Check row / Vérifiez la ligne ' + (i + 1) + ' — ' + field); };\n  if (!validKeys(row, allowed)) invalid('fields / champs');\n  for (const key of isPair ? ['a', 'b'] : ['offer']) {\n    const source = row[key];\n    if (!validKeys(source, ['title', 'price', 'shipping', 'regularPrice', 'currency', 'terms', 'description',\n      'condition', 'availability', 'brand', 'seller', 'sku', 'mpn', 'gtin'])) invalid(key);\n    if (typeof source.title !== 'string' || !/[\\p{L}\\d]/u.test(source.title) ||\n        /^https?:\\/\\//i.test(source.title.trim())) invalid(key + '.title');\n    if (isPair && !source.mpn && !source.gtin && (source.title.match(/[\\p{L}\\d]/gu) || []).length < 3) invalid(key + '.title');\n    if (!isPair && (!money(source.price) || !currency(source.currency))) invalid(key + '.price / currency');\n    for (const [field, value] of Object.entries(source)) {\n      const max = ['description', 'terms'].includes(field) ? 12000 : field === 'title' ? 1500 : 512;\n      const ok = ['shipping', 'price', 'regularPrice'].includes(field) ? money(value)\n        : field === 'currency' ? currency(value) : typeof value === 'string' && value.length <= max;\n      if (!ok) invalid(key + '.' + field);\n    }\n  }\n  if (row.target !== undefined) {\n    const t = row.target;\n    if (!validKeys(t, ['condition', 'maxPrice', 'currency', 'capacity']) ||\n        ('condition' in t && !['new', 'refurbished', 'used'].includes(t.condition)) ||\n        ('capacity' in t && (typeof t.capacity !== 'string' || t.capacity.length > 40)) ||\n        ('currency' in t && !currency(t.currency)) || ('maxPrice' in t && !money(t.maxPrice))) invalid('target');\n  }\n  if (isWatch) for (const prefix of ['previous', 'target']) {\n    const price = prefix + 'Price', code = prefix + 'Currency';\n    if (price in row && !money(row[price])) invalid(price);\n    if (code in row && (!currency(row[code]) || !(price in row))) invalid(code);\n  }\n}\nconst count = payload.items.length;\nreturn [{ json: { payload, count, maxCostUsd: (count / 100).toFixed(2), preview: true } }];"
+      }
+    },
+    {
+      "id": "85af97ed-428f-4dc9-a93a-6ad530cf0c14",
+      "name": "Paid Apify run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        768,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/actors/cozy_upgrade~prismmarket-pricewatch/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "maxTotalChargeUsd",
+              "value": "={{ $json.maxCostUsd }}"
+            },
+            {
+              "name": "restartOnError",
+              "value": "false"
+            },
+            {
+              "name": "forcePermissionLevel",
+              "value": "LIMITED_PERMISSIONS"
+            },
+            {
+              "name": "timeout",
+              "value": "150"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.payload) }}",
+        "options": {
+          "timeout": 180000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "fullResponse": true,
+              "neverError": false
+            }
+          }
+        }
+      },
+      "disabled": true,
+      "executeOnce": true,
+      "retryOnFail": false,
+      "onError": "stopWorkflow"
+    },
+    {
+      "id": "85af97ed-428f-4dc9-a93a-6ad530cf0c15",
+      "name": "Review results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const tool = \"pricewatch\";\nconst sample = {\"input\":{\"saveHistory\":false,\"items\":[{\"offer\":{\"title\":\"Prism T6 shipping labels, 6 rolls\",\"seller\":\"Example Warehouse A\",\"price\":36,\"currency\":\"USD\",\"shipping\":0,\"availability\":\"Out of stock\"},\"previousPrice\":40,\"previousCurrency\":\"USD\",\"targetPrice\":38,\"targetCurrency\":\"USD\"},{\"offer\":{\"title\":\"Prism T6 shipping labels, 6 rolls\",\"seller\":\"Example Warehouse B\",\"price\":38,\"currency\":\"USD\",\"shipping\":0,\"availability\":\"In stock\"},\"previousPrice\":38,\"previousCurrency\":\"USD\",\"targetPrice\":38,\"targetCurrency\":\"USD\"}]},\"output\":[{\"index\":0,\"ok\":true,\"title\":\"Prism T6 shipping labels, 6 rolls\",\"seller\":\"Example Warehouse A\",\"price\":36,\"currency\":\"USD\",\"previousPrice\":40,\"previousCurrency\":\"USD\",\"targetPrice\":38,\"targetReached\":true,\"change\":-4,\"changePercent\":-10,\"status\":\"down\",\"alert\":true,\"condition\":\"unknown\",\"conditional\":false,\"dealFlags\":[{\"code\":\"unavailable\",\"label\":\"Disponibilité à vérifier\",\"evidence\":\"Out of stock\",\"severity\":\"warning\"}],\"availability\":\"Out of stock\"},{\"index\":1,\"ok\":true,\"title\":\"Prism T6 shipping labels, 6 rolls\",\"seller\":\"Example Warehouse B\",\"price\":38,\"currency\":\"USD\",\"previousPrice\":38,\"previousCurrency\":\"USD\",\"targetPrice\":38,\"targetReached\":true,\"change\":0,\"changePercent\":0,\"status\":\"stable\",\"alert\":true,\"condition\":\"unknown\",\"conditional\":false,\"dealFlags\":[],\"availability\":\"In stock\"}]};\nconst plan = $('Check batch').first().json;\nconst packet = $input.first().json;\nconst preview = packet.preview === true;\nconst cap = plan.maxCostUsd;\nconst compare = value => JSON.stringify(value, (k, v) => v && typeof v === 'object' && !Array.isArray(v)\n  ? Object.fromEntries(Object.keys(v).sort().map(key => [key, v[key]])) : v);\nif (preview && compare(plan.payload) !== compare(sample.input)) {\n  return [{ json: { mode: 'estimate', rows: plan.count, batchCapUsd: cap, sentToApify: false,\n    note: 'Batch checked locally. No live result. / Lot vérifié dans n8n. Aucun résultat en direct.' } }];\n}\nconst results = preview ? sample.output : packet.body;\nif (!preview && (!(packet.statusCode >= 200 && packet.statusCode < 300) || !Array.isArray(results))) {\n  throw new Error('Unexpected response. Check Apify Runs before retrying. / Réponse inattendue. Vérifiez les exécutions Apify avant de relancer.');\n}\nif (results.length !== plan.count || results.some((row, i) => row?.index !== i || typeof row.ok !== 'boolean')) {\n  throw new Error('Incomplete batch. Check Apify Runs before retrying. / Lot incomplet. Vérifiez les exécutions Apify avant de relancer.');\n}\nreturn results.map(row => {\n  let route = 'review';\n  if (!row.ok) route = 'fix_input';\n  else if (tool === 'dealtruth') {\n    if (row.conditional) route = 'check_terms';\n    else if (row.status === 'ok' && Number.isFinite(row.total)) route = 'compare_total';\n  } else if (tool === 'pricewatch') {\n    if (row.dealFlags?.some(f => f.code === 'unavailable')) route = 'check_stock';\n    else if (row.status === 'currency_changed') route = 'check_currency';\n    else if (row.conditional) route = 'check_terms';\n    else if (row.alert === true) route = 'price_alert';\n    else if (row.alert === false) route = 'no_alert';\n  } else if (row.status === 'match') route = 'match_candidate';\n  else if (row.status === 'different') route = 'keep_separate';\n  return { json: { mode: preview ? 'demo' : 'live', route, batchCapUsd: cap, result: row }, pairedItem: { item: 0 } };\n});"
+      }
+    },
+    {
+      "id": "85af97ed-428f-4dc9-a93a-6ad530cf0c16",
+      "name": "Preview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -96,
+        -344
+      ],
+      "parameters": {
+        "content": "## 1 · PriceWatch\n\n**Execute workflow** with the HTTP node disabled. The demo uses two saved, fictional rows. Edit **Batch input** to preview a cost limit.\n\n**FR** Laissez le nœud HTTP désactivé pour la démo. Modifiez le lot pour estimer le coût.",
+        "height": 276,
+        "width": 388,
+        "color": 4
+      }
+    },
+    {
+      "id": "85af97ed-428f-4dc9-a93a-6ad530cf0c17",
+      "name": "Budget",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        320,
+        -344
+      ],
+      "parameters": {
+        "content": "## 2 · Apify\n\nOne manual run, 1–50 rows. Cap per row **$0.01**. Sample cap **$0.02**. Check the price, select your Bearer Auth credential, then enable **Paid Apify run** only for a live check.\n\n**FR** Démo sans appel. Activez le nœud payant uniquement après accord sur le coût.",
+        "height": 276,
+        "width": 388,
+        "color": 3
+      }
+    },
+    {
+      "id": "85af97ed-428f-4dc9-a93a-6ad530cf0c18",
+      "name": "Read results",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        736,
+        -344
+      ],
+      "parameters": {
+        "content": "## 3 · Review results\n\nSeparate unavailable offers from price alerts. Confirm stock before buying. Filter downstream actions on **mode = live** before using **route**.\n\n**FR** Isolez les offres indisponibles. Confirmez le stock avant toute commande. Filtrez sur **mode = live** avant toute action.",
+        "height": 276,
+        "width": 388,
+        "color": 5
+      }
+    }
+  ],
+  "connections": {
+    "Manual start": {
+      "main": [
+        [
+          {
+            "node": "Batch input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch input": {
+      "main": [
+        [
+          {
+            "node": "Check batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check batch": {
+      "main": [
+        [
+          {
+            "node": "Paid Apify run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Paid Apify run": {
+      "main": [
+        [
+          {
+            "node": "Review results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": false
+  }
+}
